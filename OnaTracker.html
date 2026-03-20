@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#34d399" />
+  <meta name="description" content="Simple monthly habit tracker — data saved in your browser" />
+  <title>OnaTracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="OnaTracker" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <style>
+    :root{
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --muted: #6b7280;
+  --accent: #a7f3d0;
+  --accent-2: #fbcfe8;
+  --accent-3: #c7d2fe;
+  --text: #0f172a;
+  --accent-strong: #34d399;
+  --danger: #ef4444;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;
+  background:linear-gradient(180deg,var(--bg),#ffffff);
+  color:var(--text);
+  padding:16px;
+  display:flex;align-items:flex-start;justify-content:center;
+}
+.app{
+  width:100%;max-width:1100px;
+  background:var(--card);
+  border-radius:14px;
+  box-shadow:0 8px 30px rgba(15,23,42,0.08);
+  padding:16px;
+}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:20px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text]{padding:8px 10px;border-radius:8px;border:1px solid #e6edf3;flex:1}
+button{padding:8px 10px;border-radius:8px;border:none;background:var(--accent);cursor:pointer}
+button.secondary{background:var(--accent-2)}
+button.ghost{background:transparent;border:1px solid #e6edf3}
+.main{display:grid;grid-template-columns:320px 1fr;gap:18px;margin-top:18px}
+.sidebar{border-radius:10px;padding:14px;background:linear-gradient(180deg,#fff,#f7f9fc);min-height:300px}
+.habit-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.habit{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:8px;background:linear-gradient(90deg,rgba(167,243,208,0.25),rgba(199,210,254,0.16))}
+.habit .left{display:flex;align-items:center;gap:10px}
+.dot{width:12px;height:12px;border-radius:50%}
+.meta{font-size:12px;color:var(--muted)}
+.calendar-card{border-radius:10px;padding:14px;background:linear-gradient(180deg,#fff,#fbfdff);min-height:300px}
+.month-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.weekday{font-size:12px;text-align:center;color:var(--muted)}
+.day{min-height:54px;border-radius:8px;background:#f3f6f9;border:1px solid rgba(15,23,42,0.03);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:6px;font-size:12px}
+.day .date-num{font-weight:600;margin-bottom:6px}
+.day .mark{width:18px;height:18px;border-radius:50%;opacity:0.0;transition:opacity .15s}
+.day.marked .mark{opacity:1}
+.small{font-size:12px;color:var(--muted)}
+.streak{background:linear-gradient(90deg,var(--accent-3),var(--accent));padding:6px;border-radius:8px;font-weight:600}
+.danger{background:var(--danger);color:white;padding:6px;border-radius:8px}
+
+/* Mobile adjustments */
+@media (max-width:900px){
+  .main{grid-template-columns:1fr;}
+  .sidebar{order:2}
+}
+@media (max-width:600px){
+  body{padding:8px}
+  .app{padding:12px}
+  header{flex-direction:column;align-items:flex-start}
+  .controls{width:100%;justify-content:space-between}
+  .right-controls{flex-wrap:wrap}
+  input[type=text]{min-width:0}
+  .day{min-height:40px;font-size:10px}
+  .day .date-num{margin-bottom:4px;font-size:11px}
+}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Habit tracker">
+    <header>
+      <div>
+        <h1>Habit Tracker</h1>
+        <div class="small">Simple monthly habit tracker — data saved in your browser</div>
+      </div>
+      <div class="controls">
+        <div class="small" id="currentMonthLabel"></div>
+        <div class="right-controls">
+          <button class="ghost" id="prevMonth">◀</button>
+          <button class="ghost" id="nextMonth">▶</button>
+          <button id="exportBtn">Export CSV</button>
+          <button class="secondary" id="clearBtn">Clear all</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="main">
+      <aside class="sidebar">
+        <div>
+          <label for="habitName" class="small">Add habit</label>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <input id="habitName" type="text" placeholder="e.g. Meditate 10 minutes" />
+            <button id="addHabit">Add</button>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center">
+          <div class="small">Habits</div>
+          <div class="small">Actions</div>
+        </div>
+
+        <div class="habit-list" id="habitList"></div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;align-items:center;justify-content:space-between">
+          <div class="small">Storage:</div>
+          <div class="small" id="storageUsage">—</div>
+        </div>
+      </aside>
+
+      <section class="calendar-card">
+        <div class="month-header">
+          <div style="display:flex;flex-direction:column">
+            <strong id="monthTitle"></strong>
+            <div class="small">Click a day to toggle completion for the selected habit.</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="small">Selected:</div>
+            <div id="selectedHabitName" class="small">(none)</div>
+            <div class="streak" id="streakDisplay">Streak: 0</div>
+          </div>
+        </div>
+
+        <div class="grid weekdays" id="weekdayLabels"></div>
+        <div class="grid" id="calendarGrid" style="margin-top:10px"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+const STORAGE_KEY = 'habit-tracker-v1';
+
+// --- Load/save helpers ---
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {habits:[], marks:{}, selectedHabitId:null};
+  }catch(e){
+    console.error(e);
+    return {habits:[], marks:{}, selectedHabitId:null};
+  }
+}
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  updateStorageLabel();
+}
+function updateStorageLabel(){
+  try{
+    const size = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
+    document.getElementById('storageUsage').textContent = (size/1024).toFixed(2)+' KB';
+  }catch(e){}
+}
+
+// --- App state ---
+let data = loadData();
+let selectedHabitId = data.selectedHabitId || null;
+let viewYear, viewMonth; // month: 0-11
+
+// --- Initialize ---
+function init(){
+  const now = new Date();
+  viewYear = now.getFullYear();
+  viewMonth = now.getMonth();
+
+  renderWeekdayLabels();
+  renderMonthHeader();
+  renderHabits();
+  renderCalendar();
+  updateStorageLabel();
+  attachUi();
+
+  if(selectedHabitId){
+    selectHabit(selectedHabitId); // restore last selected habit
+  }
+}
+
+// --- Attach UI ---
+function attachUi(){
+  document.getElementById('addHabit').addEventListener('click', ()=>{
+    const v = document.getElementById('habitName').value.trim();
+    if(!v) return alert('Please enter a habit name');
+    addHabit(v);
+    document.getElementById('habitName').value='';
+  });
+  document.getElementById('exportBtn').addEventListener('click', exportCsv);
+  document.getElementById('clearBtn').addEventListener('click', ()=>{
+    if(!confirm('Clear all habits and marks?')) return;
+    data = {habits:[], marks:{}, selectedHabitId:null};
+    saveData(); 
+    selectedHabitId = null;
+    renderHabits(); 
+    renderCalendar();
+  });
+  document.getElementById('prevMonth').addEventListener('click', ()=>{ changeMonth(-1)});
+  document.getElementById('nextMonth').addEventListener('click', ()=>{ changeMonth(1)});
+}
+
+// --- Habits ---
+function addHabit(name){
+  const id = 'h_'+Date.now();
+  data.habits.push({id,name,created:Date.now()});
+  saveData();
+  renderHabits();
+}
+
+function removeHabit(id){
+  if(!confirm('Delete habit?')) return;
+  data.habits = data.habits.filter(h=>h.id!==id);
+  Object.keys(data.marks).forEach(k=>{ delete data.marks[k]?.[id]; });
+  if(selectedHabitId===id) selectedHabitId=null;
+  data.selectedHabitId = selectedHabitId;
+  saveData();
+  renderHabits();
+  renderCalendar();
+}
+
+function selectHabit(id){
+  selectedHabitId = id;
+  data.selectedHabitId = id; // save selection
+  saveData();
+  const h = data.habits.find(x=>x.id===id);
+  document.getElementById('selectedHabitName').textContent = h ? h.name : '(none)';
+  renderHabits();
+  renderCalendar();
+  updateStreak();
+}
+
+// --- Calendar rendering ---
+function renderWeekdayLabels(){ 
+  const labels=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']; 
+  const container = document.getElementById('weekdayLabels'); 
+  container.innerHTML='';
+  labels.forEach(d=>{
+    const el = document.createElement('div'); 
+    el.className='weekday'; 
+    el.textContent=d; 
+    container.appendChild(el); 
+  }); 
+}
+
+function renderMonthHeader(){ 
+  const txt = new Date(viewYear, viewMonth,1).toLocaleString(undefined,{month:'long', year:'numeric'}); 
+  document.getElementById('monthTitle').textContent = txt; 
+  document.getElementById('currentMonthLabel').textContent = txt; 
+}
+
+function changeMonth(delta){ 
+  viewMonth += delta; 
+  if(viewMonth<0){ viewMonth=11; viewYear--; } 
+  if(viewMonth>11){ viewMonth=0; viewYear++; } 
+  renderMonthHeader(); 
+  renderCalendar(); 
+}
+
+function renderCalendar(){
+  const grid = document.getElementById('calendarGrid'); 
+  grid.innerHTML='';
+
+  const first = new Date(viewYear, viewMonth,1);
+  const startOffset = first.getDay();
+  const daysInMonth = new Date(viewYear, viewMonth+1,0).getDate();
+
+  for(let i=0;i<startOffset;i++){ const el=document.createElement('div'); el.className='day'; grid.appendChild(el); }
+
+  for(let d=1; d<=daysInMonth; d++){
+    const date = new Date(viewYear, viewMonth, d);
+    const key = dateKey(date);
+    const cell = document.createElement('div'); cell.className='day';
+    const num = document.createElement('div'); num.className='date-num'; num.textContent=d; cell.appendChild(num);
+    const mark = document.createElement('div'); mark.className='mark'; mark.title='Marked';
+    cell.appendChild(mark);
+
+    const marked = isMarked(selectedHabitId, key);
+    if(marked){ cell.classList.add('marked'); mark.style.background='var(--accent-strong)'; }
+
+    cell.style.cursor='pointer';
+    cell.addEventListener('click', ()=>{
+      if(!selectedHabitId){ alert('Select a habit first'); return; }
+      toggleMark(selectedHabitId, key);
+      renderCalendar();
+      renderHabits();
+      updateStreak();
+    });
+
+    grid.appendChild(cell);
+  }
+}
+
+function dateKey(date){ return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
+function isMarked(habitId, dateKeyStr){ return !!(habitId && data.marks[dateKeyStr]?.[habitId]); }
+function toggleMark(habitId, dateKeyStr){
+  if(!data.marks[dateKeyStr]) data.marks[dateKeyStr]={};
+  if(data.marks[dateKeyStr][habitId]) delete data.marks[dateKeyStr][habitId]; 
+  else data.marks[dateKeyStr][habitId]=true; 
+  saveData();
+}
+
+// --- Habit list ---
+function renderHabits(){ 
+  const list = document.getElementById('habitList'); list.innerHTML='';
+  data.habits.forEach(h=>{
+    const el = document.createElement('div'); el.className='habit';
+    const left = document.createElement('div'); left.className='left';
+    const dot = document.createElement('div'); dot.className='dot'; dot.style.background=randomPastelFor(h.id);
+    left.appendChild(dot);
+    const info = document.createElement('div'); info.innerHTML = `<div style="font-weight:600">${escapeHtml(h.name)}</div><div class="meta">created ${new Date(h.created).toLocaleDateString()}</div>`;
+    left.appendChild(info);
+    el.appendChild(left);
+
+    const right = document.createElement('div'); right.style.display='flex'; right.style.gap='8px'; right.style.alignItems='center';
+    const selBtn = document.createElement('button'); selBtn.className='ghost'; selBtn.textContent=(selectedHabitId===h.id)?'Selected':'Select';
+    selBtn.addEventListener('click', ()=>selectHabit(h.id));
+    const rem = document.createElement('button'); rem.className='ghost'; rem.textContent='Delete'; rem.addEventListener('click', ()=>removeHabit(h.id));
+    right.appendChild(selBtn);
+    right.appendChild(rem);
+    el.appendChild(right);
+    list.appendChild(el);
+  });
+  if(data.habits.length===0){ list.innerHTML = '<div class="small">No habits yet — add one to begin.</div>'; }
+}
+
+function randomPastelFor(seed){ 
+  let h=0; for(let i=0;i<seed.length;i++) h=(h<<5)-h+seed.charCodeAt(i); h=Math.abs(h);
+  const palette=['#a7f3d0','#fbcfe8','#c7d2fe','#fde68a','#fef3c7']; return palette[h%palette.length]; 
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[m])); }
+
+// --- Streak ---
+function updateStreak(){
+  if(!selectedHabitId){ document.getElementById('streakDisplay').textContent='Streak: 0'; return; }
+  const today = new Date(); let streak=0; let d=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  while(true){
+    const key = dateKey(d);
+    if(isMarked(selectedHabitId,key)){ streak++; d.setDate(d.getDate()-1); } 
+    else break;
+  }
+  document.getElementById('streakDisplay').textContent='Streak: '+streak;
+}
+
+// --- Export ---
+function exportCsv(){
+  if(data.habits.length===0) return alert('No habits to export');
+  const headers=['habit'];
+  const daysInMonth = new Date(viewYear, viewMonth+1,0).getDate();
+  for(let d=1;d<=daysInMonth;d++){ headers.push(String(d)); }
+  const rows=[headers.join(',')];
+  data.habits.forEach(h=>{
+    const row=['"'+h.name.replace(/"/g,'""')+'"'];
+    for(let d=1;d<=daysInMonth;d++){
+      const key = dateKey(new Date(viewYear,viewMonth,d)); row.push(isMarked(h.id,key)?'1':'0');
+    }
+    rows.push(row.join(','));
+  });
+  const blob = new Blob([rows.join('\n')],{type:'text/csv'});
+  const url = URL.createObjectURL(blob); 
+  const a = document.createElement('a'); a.href=url; a.download=`habits-${viewYear}-${String(viewMonth+1).padStart(2,'0')}.csv`; 
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+// --- Initialize ---
+init();
+
+// --- PWA: Register Service Worker ---
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+
+  </script>
+</body>
+</html>
+
