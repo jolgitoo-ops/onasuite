@@ -1,7 +1,9 @@
+// NOTE: Replace /onatracker/ with your GitHub Pages repo path if different
+const BASE = '/onasuite/';
 const CACHE_NAME = 'onatracker-v1';
 const ASSETS = [
-  '/OnaTracker.html',
-  '/manifest.json'
+  BASE + 'OnaTracker.html',
+  BASE + 'manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
